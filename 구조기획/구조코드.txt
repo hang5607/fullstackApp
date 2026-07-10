@@ -1,0 +1,94 @@
+[analyzeController]
+exports.analyze = async (req, res) => {
+
+    const result = await analyzeService.analyze(req.user.id, req.body.text);
+
+    res.json(result);
+
+}
+====================================
+
+[analyzeService] <==핵심
+회원조회
+↓
+Premium 확인
+↓
+오늘 사용량 확인
+↓
+AWS 호출
+↓
+결과 저장
+↓
+Extension에게 반환
+
+exports.analyze = async(userId,text)=>{
+
+    const user = await prisma.user.findUnique(...);
+
+    if(!user.premium){
+        throw new Error("프리미엄 전용");
+    }
+
+    const result = await awsService.correct(text);
+
+    return result;
+
+}
+====================================
+[awsService]
+여기는 AWS만 담당합니다.
+exports.correct = async(text)=>{
+
+    const response = await axios.post(AWS_URL,{
+        text
+    });
+
+    return response.data;
+
+}
+나중에 AWS API가 바뀌더라도 이 파일만 수정하면 됩니다.
+====================================
+실시간 검사라면 검사 이력 모델 추가
+
+model AnalyzeHistory {
+
+  id        Int      @id @default(autoincrement())
+
+  userId    Int
+
+  text      String   @db.LongText
+
+  result    String   @db.LongText
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields:[userId], references:[id])
+
+}
+이렇게 해두면
+
+* 하루 몇 번 검사했는지
+* 사용량 제한
+* AI 품질 분석
+* 오류 재현
+
+등에 활용할 수 있습니다.
+================*******************====================
+실시간 맞춤법 검사는 요청이 아주 많이 발생할 수 있습니다. 사용자가 글자 하나를 입력할 때마다 서버를 호출하면:
+
+안
+안녕
+안녕하세요
+안녕하세요.
+
+처럼 매 입력마다 요청이 생겨 서버와 AWS 비용이 크게 늘어날 수 있습니다.
+
+그래서 확장 프로그램에서 디바운스(debounce) 를 적용하는 것을 추천합니다.
+
+예를 들면:
+
+사용자가 입력 중일 때는 대기
+300~500ms 동안 입력이 멈추면 서버 호출
+서버 → AWS → 결과 반환
+
+이렇게 하면 요청 횟수가 크게 줄고 응답 속도와 비용도 훨씬 좋아집니다.

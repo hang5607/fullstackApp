@@ -1,0 +1,64 @@
+[흐름]
+사용자가 Gmail, 네이버 메일 등에서 글 작성
+        │
+        ▼
+Chrome Extension
+(실시간으로 입력 내용 감지)
+        │
+        ▼
+POST /analyze
+(Node 서버)
+        │
+        ├── JWT 확인
+        ├── Premium 확인(MySQL + Prisma)
+        ├── 사용량 확인
+        │
+        ▼
+AWS(AI, Bedrock, Lambda 등)
+        │
+        ▼
+맞춤법 검사 결과
+        │
+        ▼
+Node 서버
+        │
+        ├── 검사 이력 저장(선택)
+        └── 결과 가공
+        │
+        ▼
+Chrome Extension
+        │
+        ▼
+웹페이지에 맞춤법 표시
+==================================================
+[폴더 구조]
+backend
+│
+├── prisma
+│    schema.prisma
+│
+├── src
+│
+│   ├── config
+│   │      prisma.js
+│   │      aws.js
+│   │
+│   ├── routes
+│   │      auth.js
+│   │      analyze.js
+│   │
+│   ├── controllers
+│   │      authController.js
+│   │      analyzeController.js
+│   │
+│   ├── services
+│   │      authService.js
+│   │      analyzeService.js
+│   │      awsService.js
+│   │
+│   ├── middleware
+│   │      auth.js
+│   │
+│   ├── utils
+│   │
+│   └── index.js

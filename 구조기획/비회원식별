@@ -1,0 +1,153 @@
+[회원 등급]
+user모델
+model User {
+  id          Int       @id @default(autoincrement())
+
+  email       String?   @unique
+  password    String?
+
+  role        UserRole  @default(GUEST)
+
+  apiKey      String?   @unique
+
+  createdAt   DateTime  @default(now())
+}
+
+enum UserRole{
+  GUEST
+  MEMBER
+  PREMIUM
+}
+
+GUEST
+↓
+100회/일
+
+MEMBER
+↓
+500회/일
+
+PREMIUM
+↓
+10000회/일
+이렇게 판단할 수 있습니다.
+---------------------------------------
+요금제(Plan) 테이블을 만드는 게 더 확장성이 좋습니다.
+
+예를 들어
+
+model Plan{
+
+    id Int @id @default(autoincrement())
+
+    name String
+
+    dailyLimit Int
+
+}
+name	dailyLimit
+FREE	100
+MEMBER	500
+PREMIUM	10000
+
+그리고 User는
+
+model User{
+
+    id Int @id @default(autoincrement())
+
+    email String?
+
+    password String?
+
+    planId Int
+
+    plan Plan @relation(fields:[planId], references:[id])
+
+}
+
+이렇게 연결하는 것입니다.
+
+그러면 나중에
+
+FREE → 100 → 200으로 변경
+PREMIUM → 10000 → 20000으로 변경
+BUSINESS(50000회/일) 추가
+
+같은 변경을 코드 수정 없이 DB 데이터만 바꿔서 적용할 수 있습니다.
+
+이 프로젝트처럼 구독 상품이 생기고 요금제가 바뀔 가능성이 있는 서비스라면, role보다 Plan 테이블을 분리하는 설계가 장기적으로 더 유연합니다.
+=======================================
+
+[비회원 식별]
+Chrome Extension을 처음 실행하면
+
+POST /device/register
+를 호출합니다.
+
+Node 서버가
+deviceId
+↓
+UUID 생성
+↓
+JWT 생성
+↓
+Extension 저장
+
+예를 들면
+c8f0ab7f-fd7e-4d90...
+같은 UUID입니다.
+
+Extension은
+chrome.storage.local
+에 저장합니다.
+
+앞으로 모든 요청은
+Authorization: Bearer xxxxx
+로 보냅니다.
+
+그러면 서버는
+JWT
+↓
+deviceId
+↓
+비회원인지
+
+회원인지
+
+Premium인지
+==================
+
+[하나 더 추천]
+UUID를 JWT 안에만 넣지 말고 DB에도 저장하세요.
+
+예를 들어
+model Device{
+
+    id Int @id @default(autoincrement())
+
+    uuid String @unique
+
+    userId Int?
+
+    createdAt DateTime @default(now())
+
+}
+그러면
+UUID
+↓
+DB에 존재?
+↓
+예
+↓
+JWT 정상
+↓
+아니오
+↓
+차단
+이 가능합니다.
+즉,
+JWT가 탈취되어도 DB에서 막을 수 있습니다.
+
+JWT가 만료되어서 변경된다면 이것도 탈취로 볼수있지않는가??
+UUID는 무조건 고유한건가??잘 몰라서 궁금함

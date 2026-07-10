@@ -1,0 +1,50 @@
+하루 300만 요청
+
+Redis를 사용하세요.
+Extension
+↓
+Redis
+
+guest:UUID
+↓
+counter
+
+================
+[Service 흐름]
+analyzeService
+↓
+JWT 확인
+↓
+Redis 사용량 확인
+↓
+등급 확인
+↓
+AWS 호출
+↓
+Redis +1
+↓
+결과 반환
+@@@@@@@@@@@@@@@@@@@@@@@@@
+[AWS호출 제한]
+
+사용자
+↓
+안
+↓
+안녕
+↓
+안녕하세요
+↓
+안녕하세요.
+
+4번 호출하면
+
+AWS 비용이 4배입니다.
+
+Extension에서 300~500ms debounce를 적용하세요.
+사용자가 입력
+↓
+500ms 멈춤
+↓
+한 번만 서버 호출
+
