@@ -1,0 +1,93 @@
+1. 구글로그인 인증
+
+[Google 로그인의 흐름]
+Google 로그인 성공
+        ↓
+credential(JWT) 받음
+        ↓
+프론트 → 백엔드로 token 전송
+        ↓
+백엔드에서 Google 토큰 검증
+        ↓
+Google에서 사용자(email, name, picture) 가져옴
+        ↓
+DB에 이미 있는지 조회
+providerID = 한 명의 Google 계정당 절대로 바뀌지 않는 고유번호(sub)
+
+provider        providerId			    email		        name
+GOOGLE	        114582346327891234567	            abc@gmail.com	        홍길동
+
+↓
+없으면 INSERT
+있으면 로그인 처리
+
+2. JWT처리
+
+회원가입
+↓
+JWT Access Token(1시간) 생성
+↓
+JWT Refresh Token(14일) 생성
+↓
+Redux 저장
+↓
+axios 자동 인증
+↓
+자동 로그인
+↓
+로그아웃
+
+===============
+RefreshToken DB 저장 -> 로그아웃할때 DB 삭제,redux초기화,persist초기화
+AccessToken 로컬
+
+1. RefreshToken 테이블 추가 (Prisma)
+2. prisma migrate 실행
+3. 로그인 시 RefreshToken DB 저장
+4. /auth/refresh API 구현(DB에서 RefreshToken 조회, JWT 검증, 새 AccessToken 발급을 담당, 
+마지막으로 Axios Response Interceptor와 연결하면 AccessToken이 만료되어도 자동으로 갱신)
+5. Axios Response Interceptor에서 401 처리
+6. /auth/logout API 구현 (DB에서 RefreshToken 삭제)
+7. 프론트 로그아웃 시 백엔드 로그아웃 API 호출
+
+Token 각 기기(pc,핸드폰,테블릿)에 따라 다르게 수정
+========================
+구글:   프론트가 ID token 직접 받음 → 백엔드는 '검증'만
+카카오: 프론트가 code 받음 → 백엔드가 code를 'access_token으로 교환' → 프로필 API 호출
+
+========================================================================
+지금:  refreshToken → localStorage → JS로 읽힘 → XSS에 취약 ❌
+목표:  refreshToken → HttpOnly Cookie → JS가 못 읽음 → XSS 방어 ✅
+
+HttpOnly 쿠키는 브라우저가 자동으로 서버에 보내주지만 JavaScript는 접근 불가라, XSS로부터 안전합니다.
+
+① 백엔드: refreshToken을 응답 body가 아니라 Set-Cookie(HttpOnly)로 내려줌
+          refresh/logout도 쿠키에서 읽고/지움
+② CORS:   쿠키 주고받으려면 credentials 허용 + origin 명시(* 불가)
+③ 프론트: axios withCredentials, refreshToken을 Redux에 저장 안 함,
+          앱 시작 시 /refresh로 accessToken 복구
+④ CSRF:   쿠키는 자동 전송되니 CSRF 방어 필요 (SameSite + 토큰)
+
+[지금 웹 구조]
+인증이 필요한 API 전부 → Authorization: Bearer accessToken 헤더 사용
+   → accessToken은 메모리에 있고, 공격자는 읽지도 헤더에 넣지도 못함
+   → 이 엔드포인트들은 CSRF로 위조 불가 ✅
+쿠키만으로 동작하는 건 딱 2개 → /auth/refresh, /auth/logout
+   → 여기만 CSRF 방어가 필요
+
+방어 2겹
+1. SameSite 쿠키 (1차 방어, 이미 있음) — sameSite: "lax"가 크로스사이트 POST를 이미 차단합니다.
+2. Double-Submit CSRF 토큰 (2차 방어, 지금 추가) — 표준 CSRF 패턴. 학습 겸 명시적으로 붙입니다.
+Double-Submit 원리
+① 로그인/refresh 시: 서버가 CSRF 토큰을 "JS가 읽을 수 있는" 쿠키로 내려줌
+② 프론트: 그 쿠키를 읽어서 요청 헤더(X-CSRF-Token)에 넣어 보냄
+③ 서버: 쿠키의 토큰 == 헤더의 토큰 이면 통과, 아니면 403
+==========================================================
+
+OAuth 3종      Google · Kakao · Naver (provider 확장 구조 + loginWithProfile 공통화)
+토큰           Access(메모리) + Refresh(HttpOnly 쿠키), 별도 비밀키
+저장/보안      RefreshToken SHA-256 해시 저장, 다중 기기(기기별 row)
+수명주기       Rotation(refresh마다 교체) + sliding 만료
+세션관리       /me 보호 API, /logout(단일) · /logout-all(전체)
+프론트         Redux+persist(user만), 자동 refresh 인터셉터, silent refresh(앱 로드)
+보안           HttpOnly 쿠키(XSS 방어) + SameSite + CSRF double-submit 토큰

@@ -1,0 +1,328 @@
+[routes]
+URL만 연결
+
+POST /auth/register
+↓
+authController.register
+
+절대로 DB 작업 안 함
+
+[controller]
+
+Controller는
+Request
+↓
+Service 호출
+↓
+Response
+만 합니다.
+
+
+Controller는 최대한 짧게 유지합니다.
+
+[Service]
+
+여기가 진짜 핵심입니다.
+
+회원가입이면
+
+입력값 검사
+↓
+중복 이메일 검사
+↓
+비밀번호 암호화
+↓
+Prisma 저장
+↓
+JWT 생성
+↓
+반환
+
+전부 Service입니다.
+
+[Prisma]
+
+DB 접근만 담당
+await prisma.user.create(...)
+
+[회원가입 흐름]
+
+React
+↓
+dispatch(registerUser())
+↓
+POST /auth/register
+↓
+routes/auth.js
+↓
+auth.controller.js
+↓
+auth.service.js
+↓
+Prisma
+↓
+MySQL
+
+[routes/auth.js]
+const express = require("express");
+const router = express.Router();
+
+const authController = require("../controllers/auth.controller");
+
+router.post("/register", authController.register);
+router.post("/login", authController.login);
+
+module.exports = router;
+
+[controllers/authcontroller.js]
+const authService = require("../services/auth.service");
+
+exports.register = async (req, res, next) => {
+
+    try {
+
+        const result = await authService.register(req.body);
+
+        return res.status(201).json(result);
+
+    } catch (err) {
+
+        next(err);
+
+    }
+
+}
+
+[services/authservice.js]
+const prisma = require("../config/prisma");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+exports.register = async ({ email, name, password, image }) => {
+
+    /*
+        1. 입력값 검사
+    */
+
+    if (!email || !name || !password) {
+
+        throw new Error("필수값이 없습니다.");
+
+    }
+
+    /*
+        2. 이메일 중복 검사
+    */
+
+    const existUser = await prisma.user.findUnique({
+
+        where: {
+            email
+        }
+
+    });
+
+    if (existUser) {
+
+        throw new Error("이미 가입된 이메일입니다.");
+
+    }
+
+    /*
+        3. 비밀번호 암호화
+    */
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    /*
+        4. 회원 저장
+    */
+
+    const user = await prisma.user.create({
+
+        data: {
+
+            email,
+
+            name,
+
+            password: hashedPassword,
+
+            image
+
+        }
+
+    });
+
+    /*
+        5. JWT 발급
+    */
+
+    const token = jwt.sign(
+
+        {
+            id: user.id,
+            email: user.email
+        },
+
+        process.env.JWT_SECRET,
+
+        {
+            expiresIn: "7d"
+        }
+
+    );
+
+    /*
+        6. 반환
+    */
+
+    return {
+
+        user,
+
+        token
+
+    };
+
+}
+
+[prisma.js]
+const { PrismaClient } = require("@prisma/client");
+
+const prisma = new PrismaClient();
+
+module.exports = prisma;
+index.js
+const express = require("express");
+
+const app = express();
+
+app.use(express.json());
+
+app.use("/auth", require("./routes/auth"));
+
+app.listen(5000);
+================================================
+[schema.prisma]
+model User {
+
+  id        Int      @id @default(autoincrement())
+
+  email     String   @unique
+
+  name      String
+
+  password  String
+
+  image     String?
+
+  createdAt DateTime @default(now())
+
+}
+================================================
+[React]
+const body = {
+    email,
+    name,
+    password,
+    image: "https://via.placeholder.com/600x400?text=no+user+image"
+};
+dispatch(registerUser(body));
+
+axios는
+
+POST /auth/register
+만 호출하면 됩니다.
+
+================================================
+앞으로 추가될 기능
+로그인
+POST /auth/login
+
+Service
+
+이메일 조회
+↓
+bcrypt.compare()
+↓
+JWT 발급
+================================================
+확장프로그램
+POST /auth/device
+
+Service
+
+UUID 생성
+↓
+JWT 생성
+↓
+Extension 저장
+
+================================================
+실시간 맞춤법
+POST /analyze
+
+Service
+
+JWT 확인
+↓
+Redis 사용량 체크
+↓
+Premium 확인
+↓
+AWS 호출
+↓
+결과 반환
+
+================================================
+토스 결제
+POST /payment/confirm
+
+Service
+
+토스 결제 확인
+↓
+Prisma 업데이트
+↓
+Premium 변경
+
+================================================
+앞으로 추가할 기술(추천)
+
+서비스 규모를 고려하면 다음 구성이 적합합니다.
+
+역할	기술
+API 서버	Express
+ORM	Prisma
+DB	MySQL
+인증	JWT
+비밀번호	bcrypt
+사용량 카운트	Redis
+AI 연동	AWS(Bedrock/Lambda 등)
+결제	토스페이먼츠
+확장프로그램	Chrome Extension
+
+================================================
+마지막으로 한 가지 설계 변경을 추천합니다.
+
+회원가입 후 바로 JWT를 발급하는 것보다, Access Token + Refresh Token 구조를 처음부터 사용하는 것이 좋습니다.
+
+흐름은 이렇게 됩니다.
+
+회원가입 / 로그인
+        │
+        ├── Access Token (예: 30분)
+        └── Refresh Token (예: 30일)
+                │
+                ▼
+        Refresh Token은 DB에 저장(또는 안전한 저장소 관리)
+
+이렇게 해두면 나중에
+
+웹(React)
+Chrome Extension
+모바일 앱
+OAuth 로그인(Google, Kakao)
+
+을 모두 같은 인증 체계로 사용할 수 있고, 보안과 확장성도 훨씬 좋아집니다. 이 프로젝트 규모라면 처음부터 이 구조를 채택하는 것을 추천합니다.

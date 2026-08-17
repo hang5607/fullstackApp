@@ -1,8 +1,9 @@
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
-import { persistReducer } from "redux-persist";
 import storage from "redux-persist/lib/storage";
 import userReducer from "./userSlice";
 import {
+  persistReducer,
+  persistStore,
   FLUSH,
   REHYDRATE,
   PAUSE,
@@ -10,28 +11,26 @@ import {
   PURGE,
   REGISTER,
 } from "redux-persist";
-import { persistStore } from "redux-persist";
 
-export const rootReducer = combineReducers({
-  user: userReducer,
-});
-
-const persistConfig = {
-  key: "root",
+// user 슬라이스 전용 persist 설정
+const userPersistConfig = {
+  key: "user",
   storage, // localStorage에 저장함.
-  // whitelist: [""], // 여러 reducer 중에서 persist를 적용할 reducer를 지정함. (지정하지 않으면 모든 reducer에 persist 적용)
-  // blacklist: [""], // persist를 적용하지 않을 reducer를 지정함.
+  whitelist: ["user"], // user 정보만 저장. accessToken 제외(메모리만), refreshToken은 state에 없음(쿠키)
 };
 
-const persistedReducer = persistReducer(persistConfig, rootReducer);
+export const rootReducer = combineReducers({
+  // user 슬라이스를 persist로 감쌈 (root 전체가 아니라 슬라이스별)
+  user: persistReducer(userPersistConfig, userReducer),
+});
 
 export const store = configureStore({
-  reducer: persistedReducer,
+  reducer: rootReducer, // ← 기존 persistedReducer 대신 rootReducer 직접
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
         ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER], // persist/PERSIST 액션을 무시함.
-      }, // serializableCheck를 false로 설정하여 경고를 무시함.
+      },
     }),
 });
 

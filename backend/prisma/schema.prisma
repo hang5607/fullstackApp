@@ -14,12 +14,53 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Provider {
+  GOOGLE
+  KAKAO
+  NAVER
+}
+
+enum UserRole {
+  MEMBER
+  ADMIN
+}
+
 model User {
-  id       Int    @id @default(autoincrement())
-  name     String @db.VarChar(20)
-  email    String @unique
-  password String
-  role     Int    @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          Int        @id @default(autoincrement())
+
+  provider    Provider
+  providerId  String
+
+  email       String?    @unique
+  name        String     @db.VarChar(20)
+  image       String?
+
+  password    String?
+
+  role        UserRole   @default(MEMBER)
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  refreshTokens RefreshToken[]
+
+  @@unique([provider, providerId])
+}
+
+model RefreshToken {
+  id         Int      @id @default(autoincrement())
+
+  tokenHash  String   @unique // 평문 token → 해시로 저장
+
+  userId     Int
+
+  userAgent  String?  @db.Text  // 기기 식별용 (선택)
+  ip         String?            // 기기 식별용 (선택)
+
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])             // userId로 여러 토큰 조회 (logout-all)
 }

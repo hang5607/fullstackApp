@@ -1,0 +1,62 @@
+브라우저
+   │
+   ▼
+main.jsx
+   │
+   ▼
+App.jsx
+   │
+   ▼
+Route(/login)
+   │
+   ▼
+LoginPage.jsx
+   │
+GoogleLogin 버튼 클릭
+   │
+   ▼
+googleLogin()
+   │
+dispatch(oauthLogin())
+   │
+   ▼
+thunkFunction.js
+   │
+loginWithOAuth()
+   │
+   ▼
+auth.api.js
+   │
+axios.post("/auth/oauth")
+   │
+======================
+여기부터 백엔드
+======================
+Express
+   │
+auth.routes.js
+   │
+   ▼
+authController.js
+   │
+   ▼
+authService.js
+   │
+   ▼
+oauthService.js
+   │
+Google 서버
+   │
+사용자 정보 반환
+   │
+   ▼
+authService.js
+   │
+Prisma
+   │
+MySQL 저장
+   │
+   ▼
+응답 반환
+   │
+프론트

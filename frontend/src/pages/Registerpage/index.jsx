@@ -1,5 +1,8 @@
 import React from "react";
 import { useForm } from "react-hook-form";
+import { useDispatch } from "react-redux";
+import { registerUser } from "../../store/thunkFunction";
+import { useNavigate } from "react-router-dom";
 
 const RegisterPage = () => {
   const {
@@ -8,9 +11,20 @@ const RegisterPage = () => {
     formState: { errors },
     reset,
   } = useForm({ mode: "onChange" });
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
 
   const onsubmit = ({ email, name, password }) => {
+    const body = {
+      email,
+      name,
+      password,
+      image: "https://via.placeholder.com/600*400?text=no+user+image",
+    };
+
+    dispatch(registerUser(body));
     reset();
+    navigate("/login");
   };
 
   const userEmail = {

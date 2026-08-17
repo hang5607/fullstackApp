@@ -1,0 +1,21 @@
+✅ OAuth 로그인
+        ↓
+✅ Google 토큰 검증
+        ↓
+✅ DB 회원조회
+        ↓
+✅ 자동 회원가입
+        ↓
+✅ JWT Access Token 생성      ← 다음 단계
+        ↓
+JWT Refresh Token 생성
+        ↓
+Redux 저장
+        ↓
+axios 자동 인증
+        ↓
+자동 로그인
+        ↓
+로그아웃
+        ↓
+OAuth 로그인 시스템 완성

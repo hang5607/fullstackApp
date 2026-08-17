@@ -1,0 +1,52 @@
+[흐름]
+구글버튼
+↓
+dispatch(
+
+    oauthLogin({
+
+        provider:"google",
+
+        token:"eyJhb..."
+
+    })
+
+)
+↓
+thunk
+↓
+oauthLoginApi(body);
+↓
+auth.api
+↓
+POST /auth/oauth
+{
+    "provider":"google",
+    "token":"eyJhb..."
+}
+↓
+Express
+↓
+[backend]
+↓
+auth.routes
+↓
+authController
+↓
+auth.service //우리 서비스(로그인,회원조회,회원생성,jwt발급)
+↓
+oauth.service //"외부Oauth 업체하고만 통신(google,naver,kakao...)"
+↓
+Google(서버) 검증
+↓
+사용자 정보(profile)
+↓
+auth.service
+↓
+DB조회(findUnique())
+↓
+없으면 생성
+↓
+JWT발급
+↓
+React
